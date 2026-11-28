@@ -1,0 +1,22 @@
+from app.evaluate import bucket, evaluate
+
+
+def flag(**kw):
+    return {"key": "f", "enabled": True, "rollout": 0, **kw}
+
+
+def test_disabled_flag_is_off():
+    assert evaluate(flag(enabled=False, rollout=100), {"id": "u1"}) is False
+
+
+def test_full_rollout_is_on():
+    assert evaluate(flag(rollout=100), {"id": "u1"}) is True
+
+
+def test_bucket_is_stable():
+    assert bucket("f", "u1") == bucket("f", "u1")
+
+
+def test_rollout_roughly_matches_percentage():
+    on = sum(evaluate(flag(rollout=30), {"id": f"user-{i}"}) for i in range(5000))
+    assert 1300 < on < 1700
