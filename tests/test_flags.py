@@ -43,3 +43,10 @@ def test_evaluate_endpoint(client):
     client.post("/flags", json={"key": "off", "enabled": False, "rollout": 100})
     res = client.post("/evaluate", json={"user": {"id": "u1"}})
     assert res.json() == {"on": True, "off": False}
+
+
+def test_rules_round_trip(client):
+    rules = [{"attribute": "plan", "values": ["pro"]}]
+    client.post("/flags", json={"key": "pro-only", "enabled": True, "rules": rules})
+    assert client.get("/flags/pro-only").json()["rules"] == rules
+    assert client.post("/evaluate", json={"user": {"plan": "pro"}}).json() == {"pro-only": True}

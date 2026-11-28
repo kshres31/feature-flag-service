@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 from fastapi import FastAPI, HTTPException, Request
@@ -10,6 +11,7 @@ from .models import EvalRequest, FlagIn, FlagUpdate
 def row_to_flag(row):
     flag = dict(row)
     flag["enabled"] = bool(flag["enabled"])
+    flag["rules"] = json.loads(flag["rules"])
     return flag
 
 
@@ -38,8 +40,10 @@ def create_app(db_path=None):
         try:
             with conn:
                 conn.execute(
-                    "INSERT INTO flags (key, description, enabled, rollout) VALUES (?, ?, ?, ?)",
-                    (flag.key, flag.description, flag.enabled, flag.rollout),
+                    "INSERT INTO flags (key, description, enabled, rollout, rules)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (flag.key, flag.description, flag.enabled, flag.rollout,
+                     json.dumps([r.model_dump() for r in flag.rules])),
                 )
         except sqlite3.IntegrityError:
             raise HTTPException(409, f"flag '{flag.key}' already exists")
@@ -54,6 +58,8 @@ def create_app(db_path=None):
         conn = request.app.state.conn
         get_flag_or_404(conn, key)
         fields = changes.model_dump(exclude_none=True)
+        if "rules" in fields:
+            fields["rules"] = json.dumps(fields["rules"])
         if fields:
             sets = ", ".join(f"{name} = ?" for name in fields)
             with conn:
