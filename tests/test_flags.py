@@ -50,3 +50,14 @@ def test_rules_round_trip(client):
     client.post("/flags", json={"key": "pro-only", "enabled": True, "rules": rules})
     assert client.get("/flags/pro-only").json()["rules"] == rules
     assert client.post("/evaluate", json={"user": {"plan": "pro"}}).json() == {"pro-only": True}
+
+
+def test_writes_need_api_key(anon):
+    assert anon.post("/flags", json={"key": "x"}).status_code == 401
+    assert anon.post("/flags", json={"key": "x"}, headers={"X-API-Key": "nope"}).status_code == 401
+
+
+def test_reads_dont_need_api_key(client, anon):
+    client.post("/flags", json={"key": "x"})
+    assert anon.get("/flags/x").status_code == 200
+    assert anon.post("/evaluate", json={"user": {}}).status_code == 200

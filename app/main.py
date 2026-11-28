@@ -1,7 +1,9 @@
 import json
+import os
+import secrets
 import sqlite3
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 
 from . import db
 from .evaluate import evaluate
@@ -15,9 +17,15 @@ def row_to_flag(row):
     return flag
 
 
-def create_app(db_path=None):
+def create_app(db_path=None, api_key=None):
     app = FastAPI(title="feature-flag-service")
     app.state.conn = db.connect(db_path)
+    api_key = api_key or os.environ.get("FLAGS_API_KEY")
+
+    def require_key(x_api_key: str = Header(default="")):
+        # no key configured means writes are locked, not open
+        if not api_key or not secrets.compare_digest(x_api_key, api_key):
+            raise HTTPException(401, "missing or invalid X-API-Key")
 
     def get_flag_or_404(conn, key):
         row = conn.execute("SELECT * FROM flags WHERE key = ?", (key,)).fetchone()
@@ -34,7 +42,7 @@ def create_app(db_path=None):
         rows = request.app.state.conn.execute("SELECT * FROM flags ORDER BY key").fetchall()
         return [row_to_flag(r) for r in rows]
 
-    @app.post("/flags", status_code=201)
+    @app.post("/flags", status_code=201, dependencies=[Depends(require_key)])
     def create_flag(flag: FlagIn, request: Request):
         conn = request.app.state.conn
         try:
@@ -53,7 +61,7 @@ def create_app(db_path=None):
     def get_flag(key: str, request: Request):
         return get_flag_or_404(request.app.state.conn, key)
 
-    @app.patch("/flags/{key}")
+    @app.patch("/flags/{key}", dependencies=[Depends(require_key)])
     def update_flag(key: str, changes: FlagUpdate, request: Request):
         conn = request.app.state.conn
         get_flag_or_404(conn, key)
@@ -69,7 +77,7 @@ def create_app(db_path=None):
                 )
         return get_flag_or_404(conn, key)
 
-    @app.delete("/flags/{key}", status_code=204)
+    @app.delete("/flags/{key}", status_code=204, dependencies=[Depends(require_key)])
     def delete_flag(key: str, request: Request):
         conn = request.app.state.conn
         get_flag_or_404(conn, key)
