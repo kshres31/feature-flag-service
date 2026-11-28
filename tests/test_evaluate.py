@@ -31,3 +31,8 @@ def test_rule_match_turns_flag_on():
 def test_rules_ignored_when_disabled():
     f = flag(enabled=False, rules=[{"attribute": "id", "values": ["u1"]}])
     assert evaluate(f, {"id": "u1"}) is False
+
+
+def test_missing_attribute_doesnt_match_none_string():
+    f = flag(rules=[{"attribute": "plan", "values": ["None"]}])
+    assert evaluate(f, {"id": "u1"}) is False

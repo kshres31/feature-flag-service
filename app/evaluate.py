@@ -11,7 +11,8 @@ def evaluate(flag, user):
     if not flag["enabled"]:
         return False
     for rule in flag.get("rules", []):
-        if str(user.get(rule["attribute"])) in rule["values"]:
+        value = user.get(rule["attribute"])
+        if value is not None and str(value) in rule["values"]:
             return True
     user_id = user.get("id")
     if user_id is None:
