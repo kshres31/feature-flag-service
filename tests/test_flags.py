@@ -1,0 +1,38 @@
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_create_and_get_flag(client):
+    res = client.post("/flags", json={"key": "new-checkout", "description": "v2 checkout"})
+    assert res.status_code == 201
+    assert res.json()["enabled"] is False
+
+    res = client.get("/flags/new-checkout")
+    assert res.json()["description"] == "v2 checkout"
+
+
+def test_duplicate_key_is_409(client):
+    client.post("/flags", json={"key": "dup"})
+    assert client.post("/flags", json={"key": "dup"}).status_code == 409
+
+
+def test_bad_key_rejected(client):
+    assert client.post("/flags", json={"key": "Has Spaces"}).status_code == 422
+
+
+def test_update_flag(client):
+    client.post("/flags", json={"key": "beta"})
+    res = client.patch("/flags/beta", json={"enabled": True, "rollout": 25})
+    assert res.json()["enabled"] is True
+    assert res.json()["rollout"] == 25
+
+
+def test_rollout_out_of_range(client):
+    client.post("/flags", json={"key": "beta"})
+    assert client.patch("/flags/beta", json={"rollout": 150}).status_code == 422
+
+
+def test_delete_flag(client):
+    client.post("/flags", json={"key": "old"})
+    assert client.delete("/flags/old").status_code == 204
+    assert client.get("/flags/old").status_code == 404
