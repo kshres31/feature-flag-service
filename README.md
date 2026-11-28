@@ -8,7 +8,7 @@ Built with FastAPI and SQLite, plus a tiny stdlib-only Python SDK.
 
 - **Flags API**: create, list, update and delete flags over REST
 - **Percentage rollouts**: users are hashed into a stable 0-99 bucket per flag, so the same user always gets the same answer and raising the rollout from 10% to 20% only adds users
-- **Targeting rules**: force a flag on for users whose attribute matches, e.g. `plan in [pro]` or `id in [karun]`
+- **Targeting rules**: force a flag on for users whose attribute matches, e.g. `plan in [pro]` or `id in [u1, u2]` for internal testers
 - **API key on writes**: anyone with the URL can evaluate flags, only key holders can change them
 - **Python SDK**: caches results per user with a TTL and keeps serving the last known values if the service goes down
 - Tests, Dockerfile and GitHub Actions CI
