@@ -39,3 +39,71 @@ docker run -p 8000:8000 -e FLAGS_API_KEY=change-me -v flags-data:/data feature-f
 ```
 
 Interactive API docs are at http://localhost:8000/docs.
+
+## API
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| GET | `/health` | | Health check |
+| GET | `/flags` | | List flags |
+| GET | `/flags/{key}` | | Get one flag |
+| POST | `/flags` | key | Create a flag |
+| PATCH | `/flags/{key}` | key | Update any of `description`, `enabled`, `rollout`, `rules` |
+| DELETE | `/flags/{key}` | key | Delete a flag |
+| POST | `/evaluate` | | Evaluate every flag for a user |
+
+Create a flag at 25% that's always on for pro users:
+
+```bash
+curl -X POST localhost:8000/flags \
+  -H "X-API-Key: change-me" -H "Content-Type: application/json" \
+  -d '{"key": "new-checkout", "enabled": true, "rollout": 25,
+       "rules": [{"attribute": "plan", "values": ["pro"]}]}'
+```
+
+Evaluate for a user:
+
+```bash
+curl -X POST localhost:8000/evaluate -H "Content-Type: application/json" \
+  -d '{"user": {"id": "u42", "plan": "free"}}'
+# {"new-checkout": false}
+```
+
+## Using the SDK
+
+`sdk/flagclient.py` has no dependencies, so you can drop it into any project.
+
+```python
+from sdk.flagclient import FlagClient
+
+flags = FlagClient("http://localhost:8000", ttl=30)
+
+if flags.is_enabled("new-checkout", {"id": user.id, "plan": user.plan}):
+    show_new_checkout()
+```
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+## Project layout
+
+```
+app/
+  main.py       routes and api key check
+  evaluate.py   rollout hashing and rule matching
+  models.py     request validation
+  db.py         sqlite schema and connection
+sdk/
+  flagclient.py python client with ttl cache
+tests/
+```
+
+## What I'd add next
+
+- Audit log of who changed which flag
+- Separate read keys per environment (dev / staging / prod)
+- Streaming updates to the SDK instead of polling
