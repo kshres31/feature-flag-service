@@ -20,3 +20,14 @@ def test_bucket_is_stable():
 def test_rollout_roughly_matches_percentage():
     on = sum(evaluate(flag(rollout=30), {"id": f"user-{i}"}) for i in range(5000))
     assert 1300 < on < 1700
+
+
+def test_rule_match_turns_flag_on():
+    f = flag(rules=[{"attribute": "country", "values": ["NP", "US"]}])
+    assert evaluate(f, {"id": "u1", "country": "NP"}) is True
+    assert evaluate(f, {"id": "u1", "country": "CA"}) is False
+
+
+def test_rules_ignored_when_disabled():
+    f = flag(enabled=False, rules=[{"attribute": "id", "values": ["u1"]}])
+    assert evaluate(f, {"id": "u1"}) is False

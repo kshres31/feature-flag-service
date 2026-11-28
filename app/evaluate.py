@@ -10,6 +10,9 @@ def bucket(flag_key, user_id):
 def evaluate(flag, user):
     if not flag["enabled"]:
         return False
+    for rule in flag.get("rules", []):
+        if str(user.get(rule["attribute"])) in rule["values"]:
+            return True
     user_id = user.get("id")
     if user_id is None:
         return flag["rollout"] == 100
