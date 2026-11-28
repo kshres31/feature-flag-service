@@ -1,8 +1,75 @@
-from fastapi import FastAPI
+import sqlite3
 
-app = FastAPI(title="feature-flag-service")
+from fastapi import FastAPI, HTTPException, Request
+
+from . import db
+from .models import FlagIn, FlagUpdate
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+def row_to_flag(row):
+    flag = dict(row)
+    flag["enabled"] = bool(flag["enabled"])
+    return flag
+
+
+def create_app(db_path=None):
+    app = FastAPI(title="feature-flag-service")
+    app.state.conn = db.connect(db_path)
+
+    def get_flag_or_404(conn, key):
+        row = conn.execute("SELECT * FROM flags WHERE key = ?", (key,)).fetchone()
+        if row is None:
+            raise HTTPException(404, f"flag '{key}' not found")
+        return row_to_flag(row)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/flags")
+    def list_flags(request: Request):
+        rows = request.app.state.conn.execute("SELECT * FROM flags ORDER BY key").fetchall()
+        return [row_to_flag(r) for r in rows]
+
+    @app.post("/flags", status_code=201)
+    def create_flag(flag: FlagIn, request: Request):
+        conn = request.app.state.conn
+        try:
+            with conn:
+                conn.execute(
+                    "INSERT INTO flags (key, description, enabled, rollout) VALUES (?, ?, ?, ?)",
+                    (flag.key, flag.description, flag.enabled, flag.rollout),
+                )
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, f"flag '{flag.key}' already exists")
+        return get_flag_or_404(conn, flag.key)
+
+    @app.get("/flags/{key}")
+    def get_flag(key: str, request: Request):
+        return get_flag_or_404(request.app.state.conn, key)
+
+    @app.patch("/flags/{key}")
+    def update_flag(key: str, changes: FlagUpdate, request: Request):
+        conn = request.app.state.conn
+        get_flag_or_404(conn, key)
+        fields = changes.model_dump(exclude_none=True)
+        if fields:
+            sets = ", ".join(f"{name} = ?" for name in fields)
+            with conn:
+                conn.execute(
+                    f"UPDATE flags SET {sets}, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
+                    (*fields.values(), key),
+                )
+        return get_flag_or_404(conn, key)
+
+    @app.delete("/flags/{key}", status_code=204)
+    def delete_flag(key: str, request: Request):
+        conn = request.app.state.conn
+        get_flag_or_404(conn, key)
+        with conn:
+            conn.execute("DELETE FROM flags WHERE key = ?", (key,))
+
+    return app
+
+
+app = create_app()
