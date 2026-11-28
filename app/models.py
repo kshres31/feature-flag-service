@@ -12,3 +12,7 @@ class FlagUpdate(BaseModel):
     description: str | None = None
     enabled: bool | None = None
     rollout: int | None = Field(None, ge=0, le=100)
+
+
+class EvalRequest(BaseModel):
+    user: dict = {}

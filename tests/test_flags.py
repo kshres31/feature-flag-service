@@ -36,3 +36,10 @@ def test_delete_flag(client):
     client.post("/flags", json={"key": "old"})
     assert client.delete("/flags/old").status_code == 204
     assert client.get("/flags/old").status_code == 404
+
+
+def test_evaluate_endpoint(client):
+    client.post("/flags", json={"key": "on", "enabled": True, "rollout": 100})
+    client.post("/flags", json={"key": "off", "enabled": False, "rollout": 100})
+    res = client.post("/evaluate", json={"user": {"id": "u1"}})
+    assert res.json() == {"on": True, "off": False}

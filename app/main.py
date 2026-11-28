@@ -3,7 +3,8 @@ import sqlite3
 from fastapi import FastAPI, HTTPException, Request
 
 from . import db
-from .models import FlagIn, FlagUpdate
+from .evaluate import evaluate
+from .models import EvalRequest, FlagIn, FlagUpdate
 
 
 def row_to_flag(row):
@@ -68,6 +69,11 @@ def create_app(db_path=None):
         get_flag_or_404(conn, key)
         with conn:
             conn.execute("DELETE FROM flags WHERE key = ?", (key,))
+
+    @app.post("/evaluate")
+    def evaluate_flags(body: EvalRequest, request: Request):
+        rows = request.app.state.conn.execute("SELECT * FROM flags").fetchall()
+        return {r["key"]: evaluate(row_to_flag(r), body.user) for r in rows}
 
     return app
 
